@@ -1,0 +1,112 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_VERSION: "10.0.x"
+  PROJECT: CatMerge-Row-Paw.csproj
+  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('manual-{0}', github.run_number) }}
+
+jobs:
+  build:
+    name: Build (${{ matrix.rid }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: macos-latest
+            rid: osx-arm64
+          - os: macos-latest
+            rid: osx-x64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Publish
+        run: >
+          dotnet publish ${{ env.PROJECT }}
+          -c Release
+          -r ${{ matrix.rid }}
+          --self-contained true
+          -p:PublishReadyToRun=true
+          -o publish
+
+      - name: Create archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path publish\* -DestinationPath "CatMerge-Row-Paw-${{ env.VERSION }}-${{ matrix.rid }}.zip"
+
+      - name: Create archive (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          cd publish
+          zip -r "../CatMerge-Row-Paw-${{ env.VERSION }}-${{ matrix.rid }}.zip" .
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CatMerge-Row-Paw-${{ matrix.rid }}
+          path: CatMerge-Row-Paw-${{ env.VERSION }}-${{ matrix.rid }}.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: CatMerge Row Paw ${{ github.ref_name }}
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          files: artifacts/*.zip
+          body: |
+            ## Скачать и запустить
+
+            Скачайте архив для своей системы и распакуйте его в любую папку.
+
+            | Платформа | Файл | Как запустить |
+            | --- | --- | --- |
+            | Windows 64-bit | `*-win-x64.zip` | Запустите `CatMerge-Row-Paw.exe` |
+            | Linux 64-bit | `*-linux-x64.zip` | `chmod +x CatMerge-Row-Paw && ./CatMerge-Row-Paw` |
+            | macOS Apple Silicon | `*-osx-arm64.zip` | `chmod +x CatMerge-Row-Paw && ./CatMerge-Row-Paw` |
+            | macOS Intel | `*-osx-x64.zip` | `chmod +x CatMerge-Row-Paw && ./CatMerge-Row-Paw` |
+
+            Установка .NET не нужна — сборка self-contained.
+
+            ### macOS
+            Если система блокирует запуск, откройте «Системные настройки → Конфиденциальность и безопасность» и разрешите запуск приложения.
+
+            ### Управление
+            - Левый клик — выбор и обмен в Match-3 / слияние котиков
+            - `Esc` — меню / пауза / выход
+            - `Tab` или `Space` — переключение режима
