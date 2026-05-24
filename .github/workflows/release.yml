@@ -12,7 +12,7 @@ permissions:
 env:
   DOTNET_VERSION: "10.0.x"
   PROJECT: CatMerge-Row-Paw.csproj
-  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('manual-{0}', github.run_number) }}
+  RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('manual-{0}', github.run_number) }}
 
 jobs:
   build:
@@ -52,20 +52,20 @@ jobs:
       - name: Create archive (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: Compress-Archive -Path publish\* -DestinationPath "CatMerge-Row-Paw-${{ env.VERSION }}-${{ matrix.rid }}.zip"
+        run: Compress-Archive -Path publish\* -DestinationPath "CatMerge-Row-Paw-${{ env.RELEASE_TAG }}-${{ matrix.rid }}.zip"
 
       - name: Create archive (Unix)
         if: runner.os != 'Windows'
         shell: bash
         run: |
           cd publish
-          zip -r "../CatMerge-Row-Paw-${{ env.VERSION }}-${{ matrix.rid }}.zip" .
+          zip -r "../CatMerge-Row-Paw-${{ env.RELEASE_TAG }}-${{ matrix.rid }}.zip" .
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: CatMerge-Row-Paw-${{ matrix.rid }}
-          path: CatMerge-Row-Paw-${{ env.VERSION }}-${{ matrix.rid }}.zip
+          path: CatMerge-Row-Paw-${{ env.RELEASE_TAG }}-${{ matrix.rid }}.zip
           if-no-files-found: error
 
   release:
