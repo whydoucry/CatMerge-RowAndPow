@@ -12,13 +12,34 @@ permissions:
 env:
   DOTNET_VERSION: "10.0.x"
   PROJECT: CatMerge-Row-Paw.csproj
-  RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('manual-{0}', github.run_number) }}
-  VERSION: ${{ github.ref_type == 'tag' && replace(github.ref_name, 'v', '') || format('0.0.{0}', github.run_number) }}
-  
+
 jobs:
+  prepare:
+    name: Resolve version
+    runs-on: ubuntu-latest
+    outputs:
+      release_tag: ${{ steps.vars.outputs.release_tag }}
+      version: ${{ steps.vars.outputs.version }}
+    steps:
+      - name: Set release tag and version
+        id: vars
+        shell: bash
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "release_tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "release_tag=manual-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+            echo "version=0.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: Build (${{ matrix.rid }})
+    needs: prepare
     runs-on: ${{ matrix.os }}
+    env:
+      RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+      VERSION: ${{ needs.prepare.outputs.version }}
     strategy:
       fail-fast: false
       matrix:
@@ -98,10 +119,10 @@ jobs:
 
             | Платформа | Файл | Как запустить |
             | --- | --- | --- |
-            | Windows 64-bit | `*-win-x64.zip` | Запустите `CatMerge-Row-Paw.exe` |
-            | Linux 64-bit | `*-linux-x64.zip` | `chmod +x CatMerge-Row-Paw && ./CatMerge-Row-Paw` |
-            | macOS Apple Silicon | `*-osx-arm64.zip` | `chmod +x CatMerge-Row-Paw && ./CatMerge-Row-Paw` |
-            | macOS Intel | `*-osx-x64.zip` | `chmod +x CatMerge-Row-Paw && ./CatMerge-Row-Paw` |
+            | Windows 64-bit | *-win-x64.zip | Запустите CatMerge-Row-Paw.exe |
+            | Linux 64-bit | *-linux-x64.zip | chmod +x CatMerge-Row-Paw && ./CatMerge-Row-Paw |
+            | macOS Apple Silicon | *-osx-arm64.zip | chmod +x CatMerge-Row-Paw && ./CatMerge-Row-Paw |
+            | macOS Intel | *-osx-x64.zip | chmod +x CatMerge-Row-Paw && ./CatMerge-Row-Paw |
 
             Установка .NET не нужна — сборка self-contained.
 
@@ -110,4 +131,4 @@ jobs:
 
             ### Управление
             - Левый клик — выбор и обмен в Match-3 / слияние котиков
-            - `Esc` — меню / выход из игры / выход из инструкции
+            - Esc — меню / выход из игры / выход из инструкции
