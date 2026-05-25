@@ -13,8 +13,8 @@ env:
   DOTNET_VERSION: "10.0.x"
   PROJECT: CatMerge-Row-Paw.csproj
   RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('manual-{0}', github.run_number) }}
-  VERSION: ${{ github.ref_type == 'tag' && github.ref_name[1:] || format('0.0.{0}', github.run_number) }}
-
+  VERSION: ${{ github.ref_type == 'tag' && replace(github.ref_name, 'v', '') || format('0.0.{0}', github.run_number) }}
+  
 jobs:
   build:
     name: Build (${{ matrix.rid }})
